@@ -1,0 +1,21 @@
+— A loadbearing value cannot be reassigned.
+loadbearing MAX = 3✨
+slop count = 0✨
+
+clanker describe(n) {
+    vibe n == MAX {
+        ship “max slop”✨
+    }
+    ship “more slop”✨
+}
+
+ralph count < MAX {
+    hallucinate(describe(count))✨
+    count = count + 1✨
+}
+
+{
+    — Inner scopes may still shadow the constant.
+    loadbearing MAX = 0✨
+    hallucinate(MAX)✨
+}

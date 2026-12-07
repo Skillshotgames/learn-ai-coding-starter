@@ -34,3 +34,46 @@ def test_missing_file_and_usage():
     missing = run_cli(str(ROOT / "nope.slop"))
     assert missing.returncode == 2
     assert "could not read" in missing.stderr
+
+
+def test_check_parses_without_executing():
+    completed = run_cli("--check", str(ROOT / "examples/hello.slop"))
+    assert completed.returncode == 0
+    assert completed.stdout == ""
+    assert completed.stderr == ""
+
+
+def test_check_reports_syntax_errors(tmp_path: Path):
+    program = tmp_path / "bad.slop"
+    program.write_text("slop x✨\n", encoding="utf-8")
+    completed = run_cli("--check", str(program))
+    assert completed.returncode == 1
+    assert completed.stdout == ""
+    assert completed.stderr == (
+        "SlopLang syntax error at line 1: expected '=' after variable name, "
+        "an initializer is required, found '✨'\n"
+    )
+    assert "Traceback" not in completed.stderr
+
+
+def test_check_skips_runtime_errors(tmp_path: Path):
+    program = tmp_path / "runtime.slop"
+    program.write_text("hallucinate(missing)✨\n", encoding="utf-8")
+    completed = run_cli(str(program), "--check")
+    assert completed.returncode == 0
+    assert completed.stdout == ""
+    assert completed.stderr == ""
+
+
+def test_check_requires_exactly_one_file(tmp_path: Path):
+    program = tmp_path / "ok.slop"
+    program.write_text("hallucinate(1)✨\n", encoding="utf-8")
+    assert run_cli("--check").returncode == 2
+    assert run_cli("--check", str(program), str(program)).returncode == 2
+    assert run_cli("--nope", str(program)).returncode == 2
+
+
+def test_check_missing_file(tmp_path: Path):
+    completed = run_cli("--check", str(tmp_path / "nope.slop"))
+    assert completed.returncode == 2
+    assert "could not read" in completed.stderr

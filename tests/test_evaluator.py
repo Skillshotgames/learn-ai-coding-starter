@@ -19,6 +19,9 @@ def fails(source: str) -> str:
     ("expression", "expected"),
     [
         ("7 / 2", "3"),
+        ("-7 / 2", "-3"),
+        ("7 / -2", "-3"),
+        ("-7 / -2", "3"),
         ("2 - 3 * 4", "-10"),
         ("(2 - 3) * 4", "-4"),
         ("--5", "5"),
@@ -95,6 +98,33 @@ hallucinate(doubled)✨"""
     assert result.stderr == "SlopLang runtime error at line 8: undefined variable 'doubled'\n"
 
 
+def test_loadbearing_is_immutable_and_readable():
+    source = """loadbearing LIMIT = 100✨
+hallucinate(LIMIT)✨"""
+    assert run(source) == "100\n"
+
+
+def test_inner_scope_may_shadow_a_loadbearing_value():
+    source = """loadbearing LIMIT = 100✨
+{
+    slop LIMIT = 5✨
+    LIMIT = LIMIT + 1✨
+    hallucinate(LIMIT)✨
+}
+hallucinate(LIMIT)✨"""
+    assert run(source) == "6\n100\n"
+
+
+def test_loadbearing_may_shadow_an_outer_slop_value():
+    source = """slop value = 1✨
+{
+    loadbearing value = 2✨
+    hallucinate(value)✨
+}
+hallucinate(value)✨"""
+    assert run(source) == "2\n1\n"
+
+
 def test_parameters_are_local_and_mutable():
     source = """slop n = 1✨
 clanker bump(n) {
@@ -134,6 +164,10 @@ def test_runtime_type_errors(source: str, message: str):
     assert fails(source) == f"SlopLang runtime error at line 1: {message}"
 
 
+def test_division_by_zero_is_a_runtime_error():
+    assert fails("hallucinate(1 / 0)✨") == "SlopLang runtime error at line 1: division by zero"
+
+
 def test_stringify_every_value_kind():
     source = """clanker f() { }
 hallucinate(0)✨
@@ -145,6 +179,14 @@ hallucinate(f())✨
 hallucinate(f)✨
 hallucinate(hallucinate)✨"""
     assert run(source) == "0\n-42\nstr\n✅\n❌\nnil\n<clanker f>\n<clanker hallucinate>\n"
+
+
+def test_hallucinate_accepts_any_number_of_arguments():
+    source = """clanker f() { }
+hallucinate(1, “two”, ✅, f)✨
+hallucinate()✨
+hallucinate(“a”, “b”, “c”)✨"""
+    assert run(source) == "1 two ✅ <clanker f>\n\na b c\n"
 
 
 def test_variation_selector_after_emoji_is_accepted():
